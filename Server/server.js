@@ -1,4 +1,3 @@
-
 const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
@@ -7,20 +6,20 @@ const path = require("path");
 const app = express();
 const PORT = 3000;
 
-// Ficheiro dos heróis
 const filePath = path.join(__dirname, "herois.json");
 const data = JSON.parse(fs.readFileSync(filePath, "utf8"));
 
-let herois = data.herois;
+let herois = data.herois.map((heroi, index) => ({
+  id: heroi.id ?? index + 1,
+  ...heroi
+}));
 
-// Configurações
 app.use(cors({
   origin: "http://localhost:5173"
 }));
 
 app.use(express.json());
 
-// Guardar alterações no ficheiro JSON
 function save() {
   fs.writeFileSync(
     filePath,
@@ -29,7 +28,6 @@ function save() {
   );
 }
 
-// Página HTML
 function page(title, body) {
   return `<!DOCTYPE html>
 <html lang="pt">
@@ -49,7 +47,6 @@ function page(title, body) {
 </html>`;
 }
 
-// Página inicial
 app.get("/", (req, res) => {
   res.send(page(
     "Overwatch Heroes",
@@ -57,12 +54,10 @@ app.get("/", (req, res) => {
   ));
 });
 
-// GET - Devolver todos os heróis
 app.get("/api/herois", (req, res) => {
   res.json(herois);
 });
 
-// Página sobre
 app.get("/sobre", (req, res) => {
   res.send(page(
     "Sobre",
@@ -70,7 +65,6 @@ app.get("/sobre", (req, res) => {
   ));
 });
 
-// Página com todos os heróis
 app.get("/herois", (req, res) => {
   const items = herois
     .map((heroi) =>
@@ -81,7 +75,6 @@ app.get("/herois", (req, res) => {
   res.send(page("Heróis", `<ul>${items}</ul>`));
 });
 
-// GET - Herói aleatório
 app.get("/herois/aleatorio", (req, res) => {
   const heroi = herois[Math.floor(Math.random() * herois.length)];
 
@@ -92,13 +85,11 @@ app.get("/herois/aleatorio", (req, res) => {
   ));
 });
 
-// GET - API de herói aleatório
 app.get("/api/herois/aleatorio", (req, res) => {
   const heroi = herois[Math.floor(Math.random() * herois.length)];
   res.json(heroi);
 });
 
-// GET - Data e hora
 app.get("/agora", (req, res) => {
   const now = new Date().toLocaleString("pt-PT", {
     dateStyle: "long",
@@ -108,24 +99,29 @@ app.get("/agora", (req, res) => {
   res.send(page("Agora", `<p>Pedido respondido às <b>${now}</b>.</p>`));
 });
 
-// POST - Adicionar herói (Feature A)
 app.post("/api/herois", (req, res) => {
-  const heroiNovo = req.body;
+  const { name, type, attack, defense } = req.body;
 
   if (
-    !heroiNovo.name ||
-    !heroiNovo.type ||
-    heroiNovo.attack === undefined ||
-    heroiNovo.defense === undefined
+    typeof name !== "string" || name.trim() === "" ||
+    typeof type !== "string" || type.trim() === "" ||
+    typeof attack !== "number" || !Number.isFinite(attack) || attack < 0 ||
+    typeof defense !== "number" || !Number.isFinite(defense) || defense < 0
   ) {
     return res.status(400).json({
-      error: "Preenche todos os campos do herói."
+      error: "Preenche todos os campos. Os valores de ataque e defesa têm de ser números iguais ou superiores a 0."
     });
   }
 
-  heroiNovo.id = herois.length > 0
-    ? Math.max(...herois.map((heroi) => heroi.id)) + 1
-    : 1;
+  const heroiNovo = {
+    id: herois.length > 0
+      ? Math.max(...herois.map((heroi) => heroi.id)) + 1
+      : 1,
+    name: name.trim(),
+    type: type.trim(),
+    attack,
+    defense
+  };
 
   herois.push(heroiNovo);
   save();
@@ -133,7 +129,6 @@ app.post("/api/herois", (req, res) => {
   res.status(201).json(heroiNovo);
 });
 
-// DELETE - Apagar herói (Feature B)
 app.delete("/api/herois/:id", (req, res) => {
   const id = Number(req.params.id);
 
@@ -151,7 +146,6 @@ app.delete("/api/herois/:id", (req, res) => {
   res.status(204).send();
 });
 
-// Rota 404
 app.use((req, res) => {
   res.status(404).send(page(
     "404 — não encontrado",
@@ -160,7 +154,6 @@ app.use((req, res) => {
   ));
 });
 
-// Iniciar servidor
 app.listen(PORT, () => {
   console.log(`Servidor a correr em http://localhost:${PORT}`);
 });

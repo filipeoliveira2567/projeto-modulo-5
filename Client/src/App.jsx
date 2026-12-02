@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import Herois from "./Herois.jsx";
 
@@ -10,6 +9,14 @@ function App() {
   const [herois, setHerois] = useState([]);
   const [load, isLoading] = useState(false);
   const [server, serverUP] = useState(true);
+  const [nome, setNome] = useState("");
+  const [type, setType] = useState("Dano");
+  const [attack, setAttack] = useState("");
+  const [defense, setDefense] = useState("");
+  const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
 
   useEffect(() => {
     isLoading(true);
@@ -45,24 +52,31 @@ function App() {
   }
 
   async function handleDelete(id) {
+    setDeleteError("");
+    setDeletingId(id);
+
     try {
       const res = await fetch(
         `http://localhost:3000/api/herois/${id}`,
-        {
-          method: "DELETE"
-        }
+        { method: "DELETE" }
       );
 
       if (!res.ok) {
-        throw new Error("Não foi possível apagar o herói.");
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || "Não foi possível apagar o herói.");
       }
 
       setHerois((prevHerois) =>
         prevHerois.filter((heroi) => heroi.id !== id)
       );
 
+      if (randomHero?.id === id) {
+        setRandomHero(null);
+      }
     } catch (error) {
-      alert(error.message);
+      setDeleteError(error.message);
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -85,15 +99,33 @@ function App() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    setFormError("");
 
-    const form = event.currentTarget;
+    if (nome.trim() === "") {
+      setFormError("O nome é obrigatório.");
+      return;
+    }
+
+    const attackNumber = Number(attack);
+    const defenseNumber = Number(defense);
+
+    if (
+      attack === "" || defense === "" ||
+      !Number.isFinite(attackNumber) || attackNumber < 0 ||
+      !Number.isFinite(defenseNumber) || defenseNumber < 0
+    ) {
+      setFormError("Ataque e defesa têm de ser números iguais ou superiores a 0.");
+      return;
+    }
 
     const heroiNovo = {
-      name: form.elements.nome.value,
-      type: form.elements.type.value,
-      attack: Number(form.elements.attack.value),
-      defense: Number(form.elements.defense.value)
+      name: nome.trim(),
+      type,
+      attack: attackNumber,
+      defense: defenseNumber
     };
+
+    setSaving(true);
 
     try {
       const res = await fetch("http://localhost:3000/api/herois", {
@@ -107,17 +139,18 @@ function App() {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(JSON.stringify(data));
+        throw new Error(data.error || "Não foi possível guardar o herói.");
       }
 
       setHerois((prevHerois) => [...prevHerois, data]);
-
-      form.reset();
-
-      alert("Herói guardado com sucesso!");
+      setNome("");
+      setType("Dano");
+      setAttack("");
+      setDefense("");
     } catch (error) {
-      console.error("Erro:", error);
-      alert("Erro ao guardar: " + error.message);
+      setFormError(error.message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -175,10 +208,13 @@ function App() {
                   key={heroi.id}
                   {...heroi}
                   onDelete={handleDelete}
+                  deleting={deletingId === heroi.id}
                 />
               ))}
             </ul>
           )}
+
+          {deleteError && <p className="error" role="alert">{deleteError}</p>}
 
           <h2>Herói aleatório</h2>
 
@@ -201,9 +237,16 @@ function App() {
               name="nome"
               placeholder="Nome do herói"
               required
+              value={nome}
+              onChange={(e) => setNome(e.target.value)}
             />
 
-            <select name="type" required>
+            <select
+              name="type"
+              required
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+            >
               <option value="Dano">Dano</option>
               <option value="Tanque">Tanque</option>
               <option value="Suporte">Suporte</option>
@@ -215,6 +258,8 @@ function App() {
               placeholder="Ataque"
               min="0"
               required
+              value={attack}
+              onChange={(e) => setAttack(e.target.value)}
             />
 
             <input
@@ -223,11 +268,15 @@ function App() {
               placeholder="Defesa"
               min="0"
               required
+              value={defense}
+              onChange={(e) => setDefense(e.target.value)}
             />
 
-            <button type="submit">
-              Guardar herói
+            <button type="submit" disabled={saving}>
+              {saving ? "A guardar..." : "Guardar herói"}
             </button>
+
+            {formError && <p className="error">{formError}</p>}
           </form>
         </main>
       )}
